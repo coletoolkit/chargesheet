@@ -1,44 +1,28 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Distribute a session's billable minutes across billing codes and see the resulting units.">
-<title>Charge Sheet Distributor</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Charge Sheet</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
 <style>
-  /* base reset (supplied by the host when this ran as an artifact) */
-  * { box-sizing: border-box; }
-  html { color-scheme: light dark; }
-  :root {
-    padding-top: env(safe-area-inset-top, 0px);
-    padding-bottom: env(safe-area-inset-bottom, 0px);
-  }
-  body { margin: 0; }
-  img { max-width: 100%; }
-
-  /* Three colours only: WTL red #CE212B, dark grey #333336, white. */
   :root {
     --bg: #F1F1F2;
     --surface: #FFFFFF;
     --surface-2: #F7F7F8;
     --ink: #333336;
     --ink-2: rgba(51, 51, 54, 0.70);
-    --ink-3: rgba(51, 51, 54, 0.46);
-    --line: rgba(51, 51, 54, 0.15);
-    --line-strong: rgba(51, 51, 54, 0.30);
+    --ink-3: rgba(51, 51, 54, 0.42);
+    --line: rgba(51, 51, 54, 0.14);
+    --line-strong: rgba(51, 51, 54, 0.28);
     --accent: #CE212B;
     --accent-ink: #CE212B;
     --accent-soft: rgba(206, 33, 43, 0.09);
-    --ok: #333336;
-    --ok-soft: rgba(51, 51, 54, 0.06);
-    --warn: #CE212B;
-    --warn-soft: rgba(206, 33, 43, 0.09);
-    --focus: #CE212B;
+    --on-accent: #FFFFFF;
     --font-ui: 'Archivo', 'Segoe UI', system-ui, -apple-system, sans-serif;
-    --font-num: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+    --font-num: 'IBM Plex Mono', ui-monospace, Menlo, monospace;
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
@@ -47,1029 +31,535 @@
       --surface-2: #333338;
       --ink: #FFFFFF;
       --ink-2: rgba(255, 255, 255, 0.72);
-      --ink-3: rgba(255, 255, 255, 0.48);
-      --line: rgba(255, 255, 255, 0.14);
-      --line-strong: rgba(255, 255, 255, 0.30);
-      --accent: #CE212B;
+      --ink-3: rgba(255, 255, 255, 0.42);
+      --line: rgba(255, 255, 255, 0.13);
+      --line-strong: rgba(255, 255, 255, 0.28);
       --accent-ink: #E4737A;
       --accent-soft: rgba(206, 33, 43, 0.22);
-      --ok: rgba(255, 255, 255, 0.82);
-      --ok-soft: rgba(255, 255, 255, 0.07);
-      --warn: #E4737A;
-      --warn-soft: rgba(206, 33, 43, 0.20);
-      --focus: #E4737A;
     }
   }
   :root[data-theme="dark"] {
-    --bg: #222225;
-    --surface: #2C2C30;
-    --surface-2: #333338;
-    --ink: #FFFFFF;
-    --ink-2: rgba(255, 255, 255, 0.72);
-    --ink-3: rgba(255, 255, 255, 0.48);
-    --line: rgba(255, 255, 255, 0.14);
-    --line-strong: rgba(255, 255, 255, 0.30);
-    --accent: #CE212B;
-    --accent-ink: #E4737A;
-    --accent-soft: rgba(206, 33, 43, 0.22);
-    --ok: rgba(255, 255, 255, 0.82);
-    --ok-soft: rgba(255, 255, 255, 0.07);
-    --warn: #E4737A;
-    --warn-soft: rgba(206, 33, 43, 0.20);
-    --focus: #E4737A;
+    --bg: #222225; --surface: #2C2C30; --surface-2: #333338; --ink: #FFFFFF;
+    --ink-2: rgba(255,255,255,0.72); --ink-3: rgba(255,255,255,0.42);
+    --line: rgba(255,255,255,0.13); --line-strong: rgba(255,255,255,0.28);
+    --accent-ink: #E4737A; --accent-soft: rgba(206,33,43,0.22);
   }
 
-  [hidden] { display: none !important; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
   body {
     background: var(--bg);
     color: var(--ink);
     font-family: var(--font-ui);
     font-size: 15px;
-    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
   }
-  .wrap {
-    max-width: 800px;
-    margin: 0 auto;
-    padding-inline: 16px;
-    padding-block: 28px 56px;
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
+  .wrap { max-width: 880px; margin: 0 auto; padding: 28px 16px 40px; }
+
+  /* top strip */
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 34px; margin-bottom: 18px; }
+  .brand { font-weight: 700; letter-spacing: 0.02em; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+  .brand::before { content: ""; width: 10px; height: 10px; border-radius: 2px; background: var(--accent); }
+  .trail { font-family: var(--font-num); font-size: 13px; color: var(--ink-2); display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  .trail button {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px;
+    font: inherit; color: inherit; cursor: pointer;
   }
-  h1 {
-    font-size: 25px;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-    margin: 0;
-    text-wrap: balance;
+  .trail button:hover { border-color: var(--accent); color: var(--ink); }
+  .trail b { color: var(--ink); font-weight: 600; }
+
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 26px 26px 22px; }
+  h2 { margin: 0 0 18px; font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
+  h3 { margin: 22px 0 10px; font-size: 13px; font-weight: 600; color: var(--ink-2); text-transform: uppercase; letter-spacing: 0.06em; }
+  h3:first-of-type { margin-top: 0; }
+
+  /* big tiles */
+  .tiles { display: flex; gap: 12px; flex-wrap: wrap; }
+  .tile {
+    position: relative; flex: 1 1 110px; min-height: 96px;
+    background: var(--surface-2); border: 1.5px solid var(--line); border-radius: 12px;
+    font: inherit; color: var(--ink); cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--font-num); font-size: 30px; font-weight: 600;
+    transition: border-color .12s, background .12s, transform .06s;
   }
-  .sub { color: var(--ink-2); font-size: 14px; margin: 4px 0 0; text-wrap: pretty; }
-  .eyebrow {
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
-    font-weight: 600;
-    color: var(--ink-3);
+  .tile:hover { border-color: var(--accent); }
+  .tile:active { transform: scale(0.98); }
+  .tile.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .tile .k {
+    position: absolute; top: 8px; left: 10px; font-size: 11px; font-weight: 500;
+    color: var(--ink-3); font-family: var(--font-num);
   }
-  .card {
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    padding: 18px;
+  .tile.on .k { color: rgba(255,255,255,0.75); }
+  .tile.word { font-family: var(--font-ui); font-size: 18px; }
+  .tile input {
+    width: 90px; font: inherit; font-size: 28px; text-align: center; color: var(--ink);
+    background: var(--surface); border: 1.5px solid var(--accent); border-radius: 8px; padding: 6px 4px;
   }
-  button { font-family: inherit; font-size: 14px; cursor: pointer; }
+  .tile input:focus { outline: none; }
+
+  /* payer tiles */
+  .tiles.payer .tile { min-height: 78px; flex-direction: column; gap: 2px; }
+  .tile small { font-size: 12px; font-weight: 500; color: var(--ink-3); font-family: var(--font-ui); }
+  .tile.on small { color: rgba(255,255,255,0.8); }
+
+  /* chips */
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip {
+    min-width: 64px; height: 44px; padding: 0 14px;
+    background: var(--surface-2); border: 1.5px solid var(--line); border-radius: 10px;
+    font: inherit; font-weight: 600; font-size: 15px; color: var(--ink); cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .chip:hover:not(:disabled) { border-color: var(--accent); }
+  .chip.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+
+  /* footer */
+  .foot { display: flex; justify-content: space-between; align-items: center; margin-top: 24px; gap: 10px; }
   .btn {
-    background: var(--accent);
-    color: #fff;
-    border: 1px solid var(--accent);
-    border-radius: 7px;
-    padding: 9px 18px;
-    font-weight: 600;
+    height: 46px; padding: 0 22px; border-radius: 10px; border: 1.5px solid var(--accent);
+    background: var(--accent); color: var(--on-accent); font: inherit; font-weight: 600; font-size: 15px; cursor: pointer;
   }
-  .btn:hover { filter: brightness(1.08); }
-  .btn.ghost {
-    background: transparent;
-    color: var(--ink-2);
-    border-color: var(--line-strong);
-  }
-  .btn.ghost:hover { color: var(--ink); border-color: var(--ink-3); }
-  :is(button, input, select, [tabindex]):focus-visible {
-    outline: 2px solid var(--focus);
-    outline-offset: 2px;
-  }
+  .btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  .btn.ghost { background: transparent; color: var(--ink-2); border-color: var(--line-strong); }
+  .btn .k { font-family: var(--font-num); font-size: 11px; opacity: 0.7; margin-left: 6px; }
 
-  /* setup */
-  .steps { display: flex; gap: 6px; margin-bottom: 16px; }
-  .steps i {
-    height: 3px; flex: 1; background: var(--line); border-radius: 2px;
+  /* unit blocks */
+  .ubar { display: flex; gap: 6px; flex-wrap: wrap; }
+  .sq {
+    flex: 1 1 0; min-width: 44px; height: 54px; border-radius: 9px;
+    background: var(--c); color: #fff; display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 14px; letter-spacing: 0.02em;
   }
-  .steps i.on { background: var(--accent); }
-  .q { font-size: 18px; font-weight: 600; margin: 0 0 4px; letter-spacing: -0.01em; }
-  .qnote { color: var(--ink-2); font-size: 13.5px; margin: 0 0 16px; text-wrap: pretty; }
-  .hint, .bank .cap2, .tie p, .statusline, .locked-note, .msg, .otlist label { text-wrap: pretty; }
-  .numfield {
-    font-family: var(--font-num);
-    font-size: 26px;
-    font-weight: 600;
-    width: 130px;
-    padding: 8px 12px;
-    border: 1px solid var(--line-strong);
-    border-radius: 8px;
-    background: var(--surface-2);
-    color: var(--ink);
+  .sq.empty { background: transparent; border: 2px dashed var(--line-strong); }
+  .ucount { margin: 10px 0 20px; font-size: 14px; color: var(--ink-2); font-family: var(--font-num); display: flex; align-items: center; gap: 12px; min-height: 30px; }
+  .bank { background: var(--accent); color: var(--on-accent); padding: 5px 12px; border-radius: 999px; font-weight: 600; }
+  .urows { display: flex; flex-direction: column; gap: 10px; }
+  .urow { display: flex; align-items: center; gap: 14px; padding: 10px 12px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; }
+  .urow .name { width: 52px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+  .urow .name::before { content: ""; width: 10px; height: 10px; border-radius: 3px; background: var(--c); flex: none; }
+  .ublocks { display: flex; gap: 6px; flex-wrap: wrap; }
+  .ub {
+    width: 46px; height: 40px; border-radius: 8px; border: 1.5px solid var(--line);
+    background: var(--surface); color: var(--ink-3); cursor: pointer;
+    font-family: var(--font-num); font-size: 13px; font-weight: 600;
   }
-  .rowend { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 18px; }
-  .choice { display: flex; gap: 10px; flex-wrap: wrap; }
-  .choice button {
-    flex: 1 1 200px;
-    text-align: left;
-    background: var(--surface-2);
-    border: 1px solid var(--line-strong);
-    border-radius: 8px;
-    padding: 12px 14px;
-    color: var(--ink);
+  .ub:hover:not(:disabled) { border-color: var(--c); color: var(--ink); }
+  .ub.on { background: var(--c); border-color: var(--c); color: #fff; }
+  .ub:disabled { opacity: 0.25; cursor: not-allowed; }
+  .ub.on:hover:not(:disabled) { color: #fff; filter: brightness(1.08); }
+  .ub.locked { cursor: default; display: inline-flex; align-items: center; justify-content: center; }
+  .urow .ublocks { flex: 1; }
+  .mctl { display: flex; align-items: center; gap: 6px; min-width: 138px; justify-content: flex-end; }
+  .mval { font-family: var(--font-num); font-weight: 600; font-size: 18px; min-width: 56px; text-align: center; }
+  .mval small { font-family: var(--font-ui); font-size: 12px; font-weight: 500; color: var(--ink-3); margin-left: 3px; }
+  .nb {
+    width: 34px; height: 34px; border-radius: 8px; border: 1.5px solid var(--line);
+    background: var(--surface); color: var(--ink); cursor: pointer; font-size: 18px; font-weight: 600; line-height: 1;
   }
-  .choice button:hover { border-color: var(--accent); }
-  .choice button strong { display: block; font-size: 15px; }
-  .choice button span { color: var(--ink-2); font-size: 13px; }
-  .otlist { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
-  .otlist label { display: flex; gap: 9px; align-items: center; font-size: 14.5px; }
-  .locked-note {
-    background: var(--warn-soft);
-    color: var(--warn);
-    border-radius: 7px;
-    padding: 9px 12px;
-    font-size: 13px;
-    margin-top: 12px;
-  }
+  .nb:hover:not(:disabled) { border-color: var(--accent); }
+  .nb:disabled { opacity: 0.25; cursor: not-allowed; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--c); margin-right: 10px; vertical-align: middle; }
 
-  /* summary bar */
-  .setupbar {
-    display: flex; align-items: center; justify-content: space-between;
-    gap: 12px; flex-wrap: wrap;
-    background: var(--surface-2);
-    border: 1px solid var(--line);
-    border-radius: 9px;
-    padding: 10px 14px;
-    font-size: 13.5px;
-    color: var(--ink-2);
-  }
-  .setupbar b { color: var(--ink); font-family: var(--font-num); font-weight: 600; }
-  .setupbar .pill {
-    display: inline-block; padding: 2px 8px; border-radius: 99px;
-    background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; font-size: 12px;
-  }
-  .editbtn {
-    background: none; border: none; color: var(--accent-ink); font-weight: 600;
-    text-decoration: underline; text-underline-offset: 3px; padding: 0;
-  }
+  /* result */
+  table.res { width: 100%; border-collapse: collapse; font-size: 20px; }
+  table.res td { padding: 14px 8px; border-bottom: 1px solid var(--line); }
+  table.res td.n { font-weight: 700; width: 34%; }
+  table.res td.num { font-family: var(--font-num); font-weight: 600; }
+  table.res td.num small { font-family: var(--font-ui); font-size: 14px; font-weight: 500; color: var(--ink-3); margin-left: 4px; }
+  table.res td.cq { color: var(--accent-ink); font-weight: 700; text-align: right; width: 60px; }
+  table.res tr.total td { border-bottom: none; border-top: 2px solid var(--line-strong); color: var(--ink-2); }
+  table.res tr.total td.n { color: var(--ink-2); font-weight: 600; }
 
-  /* banks */
-  .banks { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  @media (max-width: 520px) { .banks { grid-template-columns: 1fr; } }
-  .bank {
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    padding: 14px 16px;
-  }
-  .bank.done { border-color: var(--ok); background: var(--ok-soft); }
-  .bank .n {
-    font-family: var(--font-num);
-    font-size: 38px;
-    font-weight: 600;
-    line-height: 1.05;
-    font-variant-numeric: tabular-nums;
-    letter-spacing: -0.02em;
-  }
-  .bank .cap2 { color: var(--ink-2); font-size: 12.5px; margin-top: 4px; }
-  .statusline {
-    font-size: 13.5px; color: var(--ink-2);
-    display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap;
-  }
-  .tag {
-    font-size: 11.5px; font-weight: 600; text-transform: uppercase;
-    letter-spacing: 0.06em; padding: 3px 8px; border-radius: 99px;
-  }
-  .tag.ok { background: var(--ok-soft); color: var(--ok); }
-  .tag.open { background: var(--accent-soft); color: var(--accent-ink); }
+  input[type=number] { -moz-appearance: textfield; appearance: textfield; }
+  input[type=number]::-webkit-outer-spin-button,
+  input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .trail button.bill { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .trail button.bill b { color: var(--on-accent); }
+  .trail button.bill:hover { filter: brightness(1.1); color: var(--on-accent); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-  /* codes */
-  .codes { display: flex; flex-direction: column; gap: 0; }
-  .code {
-    border-bottom: 1px solid var(--line);
-    padding: 14px 0;
+  @media (max-width: 560px) {
+    .card { padding: 20px 16px; }
+    .tile { min-height: 76px; font-size: 24px; flex-basis: 90px; }
+    .urow { flex-wrap: wrap; }
+    .urow .ublocks { flex: 1 1 calc(100% - 70px); }
+    .ub { width: 38px; }
+    .mctl { width: 100%; min-width: 0; }
+    table.res { font-size: 17px; }
   }
-  .code:first-child { border-top: 1px solid var(--line); }
-  .code.off .cname { color: var(--ink-3); }
-  .code.blocked { opacity: 0.55; }
-  .code-head { display: flex; align-items: center; gap: 12px; justify-content: space-between; }
-  .check { display: flex; align-items: center; gap: 10px; cursor: pointer; min-width: 0; }
-  .check input { width: 17px; height: 17px; accent-color: var(--accent); cursor: pointer; }
-  .cname { font-weight: 600; font-size: 15.5px; }
-  .cpt { font-family: var(--font-num); font-size: 12px; color: var(--ink-3); }
-  .reason { font-size: 12px; color: var(--warn); }
-  .reason:not(:empty)::before { content: '\00b7\00a0'; color: var(--ink-3); }
-  .code-units { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
-  .code-units .u {
-    font-family: var(--font-num); font-size: 21px; font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .code-units .ul { font-size: 12.5px; color: var(--ink-2); }
-  .capflag {
-    font-size: 11px; color: var(--ink-3); border: 1px solid var(--line-strong);
-    border-radius: 99px; padding: 1px 7px;
-  }
-  .capflag.hit { color: var(--accent-ink); border-color: var(--accent-ink); background: var(--accent-soft); }
-  .code-body { margin-top: 12px; display: flex; flex-direction: column; gap: 9px; }
-  .sliderow { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-  .trackwrap { position: relative; flex: 1 1 200px; min-width: 140px; display: flex; align-items: center; }
-  input[type=range] {
-    width: 100%; accent-color: var(--accent); height: 22px; margin: 0;
-    position: relative; z-index: 2;
-  }
-  .limit {
-    position: absolute; right: 2px; top: 50%; transform: translateY(-50%);
-    height: 7px; border-radius: 4px; pointer-events: none; z-index: 1;
-    background: repeating-linear-gradient(135deg, var(--line-strong) 0 3px, transparent 3px 6px);
-    border: 1px solid var(--line);
-  }
-  .limit:not(.show) { display: none; }
-  .nudge { display: flex; align-items: center; gap: 4px; }
-  .nudge button {
-    width: 30px; height: 30px; border-radius: 7px;
-    border: 1px solid var(--line-strong); background: var(--surface-2);
-    color: var(--ink); font-size: 16px; line-height: 1; font-weight: 600;
-  }
-  .nudge button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent-ink); }
-  .nudge button:disabled { opacity: 0.35; cursor: not-allowed; }
-  .minbox {
-    font-family: var(--font-num); font-variant-numeric: tabular-nums;
-    width: 58px; text-align: center; font-size: 15px; font-weight: 600;
-    padding: 5px 4px; border: 1px solid var(--line-strong); border-radius: 7px;
-    background: var(--surface); color: var(--ink);
-  }
-  .minlabel { font-size: 12.5px; color: var(--ink-2); }
-  .hint { font-size: 12.5px; color: var(--ink-2); }
-  .hint.warn { color: var(--warn); }
-  .fixedtag {
-    font-size: 12px; color: var(--ink-2); background: var(--surface-2);
-    border: 1px solid var(--line); border-radius: 7px; padding: 6px 10px;
-  }
-  .targets { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ink-2); }
-  .targets button {
-    border: 1px solid var(--line-strong); background: var(--surface-2); color: var(--ink);
-    border-radius: 6px; width: 26px; height: 26px; font-weight: 600; line-height: 1;
-  }
-  .targets button:disabled { opacity: 0.35; cursor: not-allowed; }
-
-  /* tie */
-  .tie {
-    background: var(--accent-soft);
-    border: 1px solid var(--accent);
-    border-radius: 10px;
-    padding: 15px 16px;
-  }
-  .tie h3 { margin: 0 0 5px; font-size: 15.5px; color: var(--accent-ink); }
-  .tie p { margin: 0 0 12px; font-size: 13.5px; color: var(--ink-2); }
-  .tie .opts { display: flex; gap: 8px; flex-wrap: wrap; }
-  .tie .opts button {
-    background: var(--surface); border: 1px solid var(--accent);
-    color: var(--accent-ink); border-radius: 7px; padding: 8px 16px; font-weight: 600;
-  }
-  .tie .opts button:hover { background: var(--accent); color: #fff; }
-
-  /* sheet */
-  .sheet { font-family: var(--font-num); font-size: 14px; font-variant-numeric: tabular-nums; }
-  .sheet table { width: 100%; border-collapse: collapse; }
-  .sheet td { padding: 5px 0; }
-  .sheet td:nth-child(2), .sheet td:nth-child(3) { text-align: right; width: 78px; }
-  .sheet tr.total td { border-top: 1px solid var(--line-strong); font-weight: 600; padding-top: 8px; }
-  .sheet td:nth-child(2) { width: 118px; }
-  .cqtag {
-    font-family: var(--font-ui); font-size: 10.5px; font-weight: 700; letter-spacing: 0.05em;
-    padding: 1px 5px; border-radius: 4px; margin-left: 5px;
-    background: var(--accent-soft); color: var(--accent-ink);
-  }
-  .cqtag.q { background: var(--warn-soft); color: var(--warn); }
-  .sheet .zero td { color: var(--warn); }
-
-  details.working { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 14px; }
-  details.working summary {
-    cursor: pointer; font-size: 13.5px; font-weight: 600; color: var(--ink-2);
-  }
-  details.working summary:hover { color: var(--ink); }
-  .worklist {
-    margin: 12px 0 0; padding: 0; list-style: none;
-    display: flex; flex-direction: column; gap: 7px;
-    font-size: 13px; color: var(--ink-2); text-wrap: pretty;
-  }
-  .worklist li { padding-left: 14px; position: relative; }
-  .worklist li::before {
-    content: ''; position: absolute; left: 0; top: 8px;
-    width: 5px; height: 5px; border-radius: 50%; background: var(--line-strong);
-  }
-  .worklist li.head { font-weight: 600; color: var(--ink); padding-left: 0; margin-top: 4px; }
-  .worklist li.head::before { display: none; }
-  details.ref { border-top: 1px solid var(--line); padding-top: 14px; }
-  details.ref summary {
-    cursor: pointer; font-weight: 600; font-size: 14px; color: var(--ink-2);
-  }
-  details.ref summary:hover { color: var(--ink); }
-  .reftables { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 14px; }
-  @media (max-width: 520px) { .reftables { grid-template-columns: 1fr; } }
-  .reftables table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  .reftables th {
-    text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.07em;
-    color: var(--ink-3); font-weight: 600; padding-bottom: 6px; border-bottom: 1px solid var(--line);
-  }
-  .reftables td { padding: 4px 0; border-bottom: 1px solid var(--line); }
-  .reftables td:last-child { text-align: right; font-family: var(--font-num); }
-  .msg {
-    font-size: 13px; padding: 9px 12px; border-radius: 7px;
-    background: var(--warn-soft); color: var(--warn);
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    .tie { animation: pop 160ms ease-out; }
-    @keyframes pop { from { transform: translateY(-3px); opacity: 0; } }
-  }
-
-  /* WTL variant: the red carries the working screen, not just the buttons */
-  header { border-bottom: 3px solid var(--accent); padding-bottom: 16px; }
-  .bank .n { color: var(--accent); }
-  .bank.done .n { color: var(--ink); }
-  .code-units .u { color: var(--accent); }
-  .code.off .code-units .u { color: var(--ink-3); }
-  .sheet tr.total td { color: var(--accent); border-top-color: var(--accent); }
-  .tag.open { background: var(--accent); color: #FFFFFF; }
-  .tag.ok { background: transparent; color: var(--ink-2); border: 1px solid var(--line-strong); }
-  .card .eyebrow, .banks .eyebrow { color: var(--ink-2); }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <header>
-    <h1>Charge Sheet Distributor</h1>
-    <p class="sub">Hand a session's billable minutes out across codes and see what the split comes to in units.</p>
-  </header>
-
-  <!-- SETUP -->
-  <section class="card" id="setup">
-    <div class="steps" id="steps"></div>
-    <div id="stepBody"></div>
-  </section>
-
-  <!-- CALCULATOR -->
-  <section id="calc" hidden style="display:flex;flex-direction:column;gap:20px">
-    <div class="setupbar" id="setupbar"></div>
-
-    <div class="banks">
-      <div class="bank" id="bankMin">
-        <div class="eyebrow">Minutes in bank</div>
-        <div class="n" id="bankMinN">0</div>
-        <div class="cap2" id="bankMinCap"></div>
-      </div>
-      <div class="bank" id="bankUnit">
-        <div class="eyebrow" id="bankUnitLabel">Units so far</div>
-        <div class="n" id="bankUnitN">0</div>
-        <div class="cap2" id="bankUnitCap"></div>
-      </div>
-    </div>
-
-    <div class="statusline" id="statusline"></div>
-
-    <div id="tieSlot"></div>
-
-    <div class="codes" id="codes"></div>
-
-    <div class="card">
-      <div class="eyebrow" style="margin-bottom:10px">Charge sheet order</div>
-      <div class="sheet" id="sheet"></div>
-      <div id="sheetNote"></div>
-      <details class="working" id="working">
-        <summary>Show how this was worked out</summary>
-        <div id="workingBody"></div>
-      </details>
-    </div>
-
-    <details class="ref">
-      <summary>Settings this tool uses</summary>
-      <div class="reftables">
-        <div>
-          <table>
-            <thead><tr><th>Total timed minutes</th><th>Units</th></tr></thead>
-            <tbody id="refBands"></tbody>
-          </table>
-        </div>
-        <div>
-          <table>
-            <thead><tr><th>Code</th><th>Unit cap</th></tr></thead>
-            <tbody id="refCaps"></tbody>
-          </table>
-        </div>
-      </div>
-      <p class="sub" style="margin-top:14px">The unit limits above are applied separately from the minute table. Checking a code starts it at 8 minutes and it will not go lower. Electrical Stim. (Attended) is held at 10 minutes and 1 unit and is left out of the unit split.</p>
-    </details>
-  </section>
+  <div class="top">
+    <div class="brand">CHARGE SHEET</div>
+    <div class="trail" id="trail"></div>
+  </div>
+  <div class="card" id="card"></div>
 </div>
 
 <script>
 (function () {
-  "use strict";
-
   var CODES = [
-    { key: 'therex',  label: 'TherEx',  cpt: '97110', cap: 6, fixed: null, full: 'Therapeutic Exercise' },
-    { key: 'neuro',   label: 'Neuro',   cpt: '97112', cap: 4, fixed: null, full: 'Neuromuscular Re-education' },
-    { key: 'gait',    label: 'Gait',    cpt: '97116', cap: 4, fixed: null, full: 'Gait Training' },
-    { key: 'manual',  label: 'Manual',  cpt: '97140', cap: 6, fixed: null, full: 'Manual Therapy' },
-    { key: 'theract', label: 'TherAct', cpt: '97530', cap: 6, fixed: null, full: 'Therapeutic Activity' },
-    { key: 'estim',   label: 'Electrical Stim. (Attended)', cpt: '97032', cap: 1, fixed: { min: 10, units: 1 }, full: 'Attended electrical stimulation' }
+    { key: 'te',  ab: 'TE',  name: 'TherEx',  cap: 6, color: '#CE212B' },
+    { key: 'nmr', ab: 'NMR', name: 'Neuro',   cap: 4, color: '#3E6FB0' },
+    { key: 'g',   ab: 'G',   name: 'Gait',    cap: 4, color: '#2E8B6E' },
+    { key: 'mt',  ab: 'MT',  name: 'Manual',  cap: 6, color: '#C68A1D' },
+    { key: 'ta',  ab: 'TA',  name: 'TherAct', cap: 6, color: '#7E5BB0' },
+    { key: 'es',  ab: 'ES',  name: 'E-Stim',  fixed: true, color: '#7A7A80' }
   ];
-  var MIN_FLOOR = 8;
+  var SESSIONS = [60, 90, 120, 180];
+  var UNBILLED = [0, 5, 10, 15, 20];
+  function byKey(k) { return CODES.filter(function (c) { return c.key === k; })[0]; }
 
-  var state = {
-    step: 0,
-    total: 60,
-    nonBillable: 0,
-    payer: null,
-    treatedBy: null,
-    otTreated: null,
-    otCodes: {},
-    checked: {},
-    minutes: {},
-    tieChoices: [],
-    message: ''
-  };
+  var S;
+  function reset() { S = { step: 1, session: null, unbilled: null, payer: null, on: {}, u: {}, mins: null, custom: null }; }
+  reset();
 
-  /* ---------- rules ---------- */
-  function bandUnits(min) {
-    if (min < MIN_FLOOR) return 0;
-    return Math.floor((min + 7) / 15);
-  }
-  function maxMinutesFor(units) { return units * 15 + 7; }
-  function minMinutesFor(units) { return units <= 0 ? 0 : units * 15 - 7; }
-  function billable() { return Math.max(0, state.total - state.nonBillable); }
+  /* ---------- math ---------- */
+  // 8 minute rule: 8-22 = 1, 23-37 = 2, ...
+  function unitsFor(m) { return m < 8 ? 0 : Math.floor((m + 7) / 15); }
+  function billable() { return (S.session || 0) - (S.unbilled || 0); }
+  function medicare() { return S.payer === 'mpt' || S.payer === 'mpta'; }
+  function esOn() { return !!S.on.es; }
+  function timedCodes() { return CODES.filter(function (c) { return !c.fixed && S.on[c.key]; }); }
+  function timedMinutes() { return Math.max(0, billable() - (esOn() ? 10 : 0)); }
+  // Total units for the session, from the Medicare chart (used for every payer).
+  function totalUnits() { return unitsFor(timedMinutes()) + (esOn() ? 1 : 0); }
+  function timedTotal() { return unitsFor(timedMinutes()); }
+  function placed() { return timedCodes().reduce(function (s, c) { return s + (S.u[c.key] || 0); }, 0); }
+  function free() { return timedTotal() - placed(); }
 
-  // CQ applies when the visit is billed under a PTA. Medicare only.
-  function cqStatus() {
-    return (state.payer === 'medicare' && state.treatedBy === 'pta') ? 'yes' : 'no';
-  }
-  function codeByKey(k) { for (var i = 0; i < CODES.length; i++) if (CODES[i].key === k) return CODES[i]; return null; }
-  function assignedMinutes() {
-    var s = 0;
-    CODES.forEach(function (c) { if (state.checked[c.key]) s += state.minutes[c.key] || 0; });
-    return s;
-  }
-  function bankMinutes() { return billable() - assignedMinutes(); }
-  function isBlocked(c) {
-    if (state.otTreated && state.otCodes[c.key]) return 'OT is billing this today';
-    return null;
-  }
-
-  // Medicare: full blocks first, then largest remainder, 8 min floor, caps respected.
-  function allocateMedicare(tieChoices) {
-    var entries = CODES.filter(function (c) { return state.checked[c.key] && !c.fixed; })
-      .map(function (c) { return { key: c.key, cap: c.cap, min: state.minutes[c.key] || 0 }; });
-    var pool = entries.reduce(function (s, e) { return s + e.min; }, 0);
-    var budget = bandUnits(pool);
-    var units = {}, rem = {}, log = [];
-
-    log.push('Minutes going into the split: ' + pool + ' (' +
-      entries.map(function (e) { return codeByKey(e.key).label + ' ' + e.min; }).join(', ') + ').');
-    log.push('' + pool + ' minutes sits in the ' + minMinutesFor(budget) + ' to ' + maxMinutesFor(budget) +
-      ' minute row, so this session comes to ' + budget + ' unit' + (budget === 1 ? '' : 's') + ' in total.');
-
-    entries.forEach(function (e) {
-      var blocks = Math.floor(e.min / 15);
-      units[e.key] = Math.min(blocks, e.cap);
-      rem[e.key] = e.min - blocks * 15;
-      log.push('' + codeByKey(e.key).label + ': ' + e.min + ' min holds ' + blocks +
-        ' whole 15 minute block' + (blocks === 1 ? '' : 's') + ' (' + (blocks * 15) + ' min), with ' + rem[e.key] + ' min left over.');
+  // Medicare split of minutes into units (remainder method). Returns null on a tie.
+  function medicareUnits(mins, list) {
+    var pool = list.reduce(function (s, c) { return s + mins[c.key]; }, 0);
+    var budget = unitsFor(pool), units = {}, rem = {}, done = {};
+    list.forEach(function (c) {
+      var b = Math.floor(mins[c.key] / 15);
+      units[c.key] = Math.min(b, c.cap); rem[c.key] = mins[c.key] - b * 15;
     });
-
-    var used = entries.reduce(function (s, e) { return s + units[e.key]; }, 0);
-    var left = budget - used;
-    var queue = tieChoices.slice();
-    var pending = null;
-
-    log.push('Whole blocks account for ' + used + ' of the ' + budget + ' units. ' +
-      (left === 0 ? 'Nothing is left to hand out.' : left + ' unit' + (left === 1 ? '' : 's') + ' still to place, given to the biggest leftovers.'));
-
+    var left = budget - list.reduce(function (s, c) { return s + units[c.key]; }, 0);
     while (left > 0) {
-      var capped = entries.filter(function (e) { return units[e.key] >= e.cap && rem[e.key] >= 0; });
-      capped.forEach(function (e) {
-        log.push('' + codeByKey(e.key).label + ' is already at its ' + e.cap + ' unit limit, so it is skipped.');
+      var elig = list.filter(function (c) {
+        var m = mins[c.key];
+        return !done[c.key] && m >= 8 && units[c.key] < c.cap && units[c.key] < unitsFor(m);
       });
-      var eligible = entries.filter(function (e) {
-        return e.min >= MIN_FLOOR && units[e.key] < e.cap && rem[e.key] >= 0;
-      });
-      if (!eligible.length) break;
-      var top = Math.max.apply(null, eligible.map(function (e) { return rem[e.key]; }));
-      var cands = eligible.filter(function (e) { return rem[e.key] === top; });
-      var pick;
-      if (cands.length === 1 || cands.length <= left) {
-        pick = cands[0];
-        log.push('Biggest leftover is ' + codeByKey(pick.key).label + ' with ' + top + ' min, so it takes a unit.');
-      } else {
-        var chosen = queue.shift();
-        var match = null;
-        cands.forEach(function (c) { if (c.key === chosen) match = c; });
-        if (match) {
-          pick = match;
-          log.push('' + cands.map(function (c) { return codeByKey(c.key).label; }).join(' and ') +
-            ' were tied at ' + top + ' min. You gave the unit to ' + codeByKey(pick.key).label + '.');
-        } else {
-          pending = { candidates: cands.map(function (c) { return c.key; }), leftover: top };
-          log.push('' + cands.map(function (c) { return codeByKey(c.key).label; }).join(' and ') +
-            ' are tied at ' + top + ' min, waiting on your pick.');
-          break;
-        }
+      if (!elig.length) break;
+      var top = Math.max.apply(null, elig.map(function (c) { return rem[c.key]; }));
+      var cands = elig.filter(function (c) { return rem[c.key] === top; });
+      if (cands.length > left) return null;
+      cands.forEach(function (c) { units[c.key]++; done[c.key] = true; });
+      left -= cands.length;
+    }
+    return units;
+  }
+
+  // Do these minutes give exactly the units the user picked?
+  function matches(mins, list) {
+    if (medicare()) {
+      var u = medicareUnits(mins, list);
+      return !!u && list.every(function (c) { return u[c.key] === S.u[c.key]; });
+    }
+    return list.every(function (c) { return Math.min(c.cap, unitsFor(mins[c.key])) === S.u[c.key]; });
+  }
+
+  // Starting minutes for the picked units: 15 per unit, then nudged toward the billable
+  // total in 5s (then 1s), biggest codes first, never changing anyone's units.
+  function minutesFor() {
+    var list = activeList();
+    var mins = {};
+    list.forEach(function (c) { mins[c.key] = 15 * S.u[c.key]; });
+    var goal = timedMinutes();
+    var sum = function () { return minsSum(mins); };
+    var order = list.slice().sort(function (a, b) { return S.u[b.key] - S.u[a.key]; });
+    // 5s are shared round the codes; odd 1s stay on as few codes as possible.
+    var moved = true;
+    while (moved && Math.abs(goal - sum()) >= 5) {
+      moved = false;
+      for (var i = 0; i < order.length; i++) {
+        var d = goal - sum();
+        if (Math.abs(d) < 5) break;
+        var k = order[i].key, delta = d > 0 ? 5 : -5;
+        mins[k] += delta;
+        if (mins[k] >= 8 && matches(mins, list)) moved = true;
+        else mins[k] -= delta;
       }
-      units[pick.key] += 1;
-      rem[pick.key] = -1;
-      left -= 1;
     }
-
-    if (!pending && left > 0) {
-      log.push('' + left + ' unit' + (left === 1 ? '' : 's') + ' could not be placed, because every code is at its limit.');
-    }
-    if (!pending) {
-      var ok = true;
-      entries.forEach(function (e) {
-        if (units[e.key] > Math.min(bandUnits(e.min), e.cap)) ok = false;
-      });
-      log.push('Check: ' + (ok
-        ? 'no code came out higher than its own minutes give on their own.'
-        : 'a code came out higher than its own minutes give on their own, which should not happen. Worth reporting.'));
-    }
-    return { units: units, budget: budget, unassigned: left, pending: pending, log: log };
-  }
-
-  function allocateOther() {
-    var units = {}, log = [];
-    CODES.forEach(function (c) {
-      if (!state.checked[c.key] || c.fixed) return;
-      var m = state.minutes[c.key] || 0;
-      var raw = bandUnits(m);
-      units[c.key] = Math.min(raw, c.cap);
-      log.push(c.label + ': ' + m + ' min sits in the ' + minMinutesFor(raw) + ' to ' + maxMinutesFor(raw) +
-        ' minute row, so ' + raw + ' unit' + (raw === 1 ? '' : 's') + '.' +
-        (raw > c.cap ? ' Held at ' + c.cap + ', its limit here.' : ''));
-    });
-    if (log.length) log.unshift('Each code is worked out on its own, with no minutes shared between them.');
-    return { units: units, budget: null, unassigned: 0, pending: null, log: log };
-  }
-
-  function allocate() {
-    var r = state.payer === 'medicare' ? allocateMedicare(state.tieChoices) : allocateOther();
-    CODES.forEach(function (c) {
-      if (c.fixed && state.checked[c.key]) {
-        r.units[c.key] = c.fixed.units;
-        r.log.push(c.label + ' is held at ' + c.fixed.min + ' minutes and ' + c.fixed.units +
-          ' unit, and is not part of the working above.');
+    order.forEach(function (c) {
+      while (goal !== sum()) {
+        var delta = goal > sum() ? 1 : -1;
+        mins[c.key] += delta;
+        if (!(mins[c.key] >= 8 && matches(mins, list))) { mins[c.key] -= delta; break; }
       }
     });
-    return r;
+    return { mins: mins, total: sum() };
   }
 
-  function totalUnits(r) {
-    var t = 0;
-    for (var k in r.units) t += r.units[k];
-    return t;
-  }
-
-  // Highest minute value this code may hold right now.
-  function ceilingFor(c) {
-    var capCeiling = maxMinutesFor(c.cap);
-    var available = (state.minutes[c.key] || 0) + bankMinutes();
-    return Math.min(capCeiling, available);
-  }
-
-  /* ---------- setup ---------- */
-  // The "who treated" question only exists for Medicare, so the list is dynamic.
-  function stepList() {
-    return state.payer === 'medicare'
-      ? ['total', 'nb', 'payer', 'who', 'ot']
-      : ['total', 'nb', 'payer', 'ot'];
-  }
-  function stepAt(i) { return stepList()[i]; }
-  function stepLabel() { return 'Question ' + (state.step + 1) + ' of ' + stepList().length; }
-
-  function renderSteps() {
-    var n = stepList().length, h = '';
-    for (var i = 0; i < n; i++) h += '<i class="' + (i <= state.step ? 'on' : '') + '"></i>';
-    document.getElementById('steps').innerHTML = h;
-  }
-
-  function renderStep() {
-    renderSteps();
-    var b = document.getElementById('stepBody');
-    var s = stepAt(state.step);
-    if (s === 'total') {
-      b.innerHTML =
-        '<div class="eyebrow">' + stepLabel() + '</div>' +
-        '<p class="q">Total session time</p>' +
-        '<p class="qnote">In and out, in minutes. Everything else reconciles against this number.</p>' +
-        '<input class="numfield" type="number" id="q_total" min="1" max="480" value="' + state.total + '"> <span class="minlabel">minutes</span>' +
-        '<div class="rowend"><button class="btn" id="next0">Next</button></div>';
-      document.getElementById('next0').onclick = function () {
-        var v = parseInt(document.getElementById('q_total').value, 10);
-        if (!v || v < 1) { return; }
-        state.total = v; state.step = 1; renderStep();
-      };
-    } else if (s === 'nb') {
-      b.innerHTML =
-        '<div class="eyebrow">' + stepLabel() + '</div>' +
-        '<p class="q">Non-billable minutes</p>' +
-        '<p class="qnote">Any minutes from the session you are not counting as billable. They come off the ' + state.total + ' minute total you just entered.</p>' +
-        '<input class="numfield" type="number" id="q_nb" min="0" max="' + state.total + '" value="' + state.nonBillable + '"> <span class="minlabel">minutes</span>' +
-        '<div class="rowend"><button class="btn ghost" id="back1">Back</button><button class="btn" id="next1">Next</button></div>';
-      document.getElementById('back1').onclick = function () { state.step = 0; renderStep(); };
-      document.getElementById('next1').onclick = function () {
-        var v = parseInt(document.getElementById('q_nb').value, 10);
-        if (isNaN(v) || v < 0) v = 0;
-        if (v >= state.total) v = state.total - 1;
-        state.nonBillable = v; state.step = 2; renderStep();
-      };
-    } else if (s === 'payer') {
-      b.innerHTML =
-        '<div class="eyebrow">' + stepLabel() + '</div>' +
-        '<p class="q">Which payer?</p>' +
-        '<p class="qnote">This changes how the tool works out units.</p>' +
-        '<div class="choice">' +
-        '<button id="p_mc"><strong>Traditional Medicare</strong><span>Minutes are added together first</span></button>' +
-        '<button id="p_ot"><strong>All other plans</strong><span>Each code is worked out on its own</span></button>' +
-        '</div>' +
-        '<div class="locked-note" style="margin-top:14px">Medicare Advantage plans, such as BCN Advantage or Medicare Plus Blue, are not settled here yet. Check with billing before using this tool for those clients.</div>' +
-        '<div class="rowend"><button class="btn ghost" id="back2">Back</button></div>';
-      document.getElementById('p_mc').onclick = function () { state.payer = 'medicare'; state.step = 3; renderStep(); };
-      document.getElementById('p_ot').onclick = function () { state.payer = 'other'; state.treatedBy = null; state.step = 3; renderStep(); };
-      document.getElementById('back2').onclick = function () { state.step = 1; renderStep(); };
-    } else if (s === 'who') {
-      b.innerHTML =
-        '<div class="eyebrow">' + stepLabel() + '</div>' +
-        '<p class="q">Who is this visit billed under today?</p>' +
-        '<p class="qnote">Whoever the client is assigned to, even if you both worked with them. This decides whether CQ shows on the charge sheet.</p>' +
-        '<div class="choice" style="margin-bottom:4px">' +
-        '<button id="w_pta"><strong>A PTA</strong><span>Every unit gets CQ</span></button>' +
-        '<button id="w_pt"><strong>A PT</strong><span>No CQ</span></button>' +
-        '</div>' +
-        (state.treatedBy
-          ? '<div class="rowend"><button class="btn ghost" id="back_who">Back</button><button class="btn" id="next_who">Next</button></div>'
-          : '<div class="rowend"><button class="btn ghost" id="back_who">Back</button></div>');
-      document.getElementById('w_pta').onclick = function () { state.treatedBy = 'pta'; renderStep(); };
-      document.getElementById('w_pt').onclick = function () { state.treatedBy = 'pt'; renderStep(); };
-      document.getElementById('back_who').onclick = function () { state.step = 2; renderStep(); };
-      if (document.getElementById('next_who')) {
-        document.getElementById('next_who').onclick = function () { state.step = 4; renderStep(); };
-      }
-    } else {
-      var boxes = CODES.filter(function (c) { return !c.fixed; }).map(function (c) {
-        return '<label><input type="checkbox" class="otbox" data-k="' + c.key + '"' +
-          (state.otCodes[c.key] ? ' checked' : '') + '> ' + c.label + ' <span class="cpt">' + c.cpt + '</span>' +
-          '</label>';
-      }).join('');
-      b.innerHTML =
-        '<div class="eyebrow">' + stepLabel() + '</div>' +
-        '<p class="q">Did OT treat this client today?</p>' +
-        '<p class="qnote">Codes you name here are switched off in the calculator.</p>' +
-        '<div class="choice" style="margin-bottom:14px">' +
-        '<button id="ot_yes"><strong>Yes, OT treated</strong><span>Pick the codes OT is billing</span></button>' +
-        '<button id="ot_no"><strong>No OT today</strong><span>Every code stays available</span></button>' +
-        '</div>' +
-        (state.otTreated === true
-          ? '<div style="margin-top:4px"><div class="eyebrow" style="margin-bottom:8px">Which codes is OT billing today?</div><div class="otlist">' + boxes + '</div>' +
-            '<p class="qnote" style="margin-top:10px">Check every code OT is using today. Those codes will be switched off in the calculator.</p></div>'
-          : '') +
-        (state.otTreated === null ? ''
-          : '<div class="rowend"><button class="btn ghost" id="back3">Back</button><button class="btn" id="go">Open the calculator</button></div>');
-      document.getElementById('ot_yes').onclick = function () { state.otTreated = true; renderStep(); };
-      document.getElementById('ot_no').onclick = function () { state.otTreated = false; state.otCodes = {}; renderStep(); };
-      if (state.otTreated !== null) {
-        Array.prototype.forEach.call(b.querySelectorAll('.otbox'), function (el) {
-          el.onchange = function () { state.otCodes[el.getAttribute('data-k')] = el.checked; };
-        });
-        document.getElementById('back3').onclick = function () { state.step = state.payer === 'medicare' ? 3 : 2; renderStep(); };
-        document.getElementById('go').onclick = function () { openCalc(); };
-      }
+  // Minutes the user is working with. Filled in automatically, then changed only by - / +.
+  function stateKey() { return JSON.stringify([S.u, S.on, billable(), S.payer]); }
+  function currentMinutes() {
+    if (!S.mins || S.minsKey !== stateKey()) {
+      var r = minutesFor();
+      S.mins = r.mins; S.goal = r.total; S.minsKey = stateKey();
     }
+    return S.mins;
   }
+  function minsSum(m) { return timedCodes().reduce(function (s, c) { return s + (m[c.key] || 0); }, 0); }
+  function bank() { return S.goal - minsSum(currentMinutes()); }
+  function activeList() { return timedCodes().filter(function (c) { return S.u[c.key] > 0; }); }
 
-  function openCalc() {
-    document.getElementById('setup').hidden = true;
-    document.getElementById('calc').hidden = false;
-    buildCodeRows();
+  // Would this minute count still fit the code's units?
+  function fits(c, m) {
+    var u = S.u[c.key];
+    if (m < 8) return false;
+    if (medicare()) return unitsFor(m) >= u && Math.floor(m / 15) <= u;
+    return Math.min(c.cap, unitsFor(m)) === u;
+  }
+  // -5 puts minutes in the bank; + takes up to 5 back out of it.
+  function canNudge(c, dir) {
+    var m = currentMinutes(), b = bank();
+    if (dir === 'dn') return fits(c, m[c.key] - 5);
+    var amt = Math.min(5, b);
+    if (amt <= 0 || !fits(c, m[c.key] + amt)) return false;
+    if (b - amt === 0) {
+      var t = JSON.parse(JSON.stringify(m)); t[c.key] += amt;
+      return matches(t, activeList());
+    }
+    return true;
+  }
+  function nudge(c, dir) {
+    if (!canNudge(c, dir)) return;
+    var m = currentMinutes();
+    m[c.key] += dir === 'dn' ? -5 : Math.min(5, bank());
     render();
-  }
-
-  /* ---------- code rows ---------- */
-  function buildCodeRows() {
-    var host = document.getElementById('codes');
-    host.innerHTML = CODES.map(function (c) {
-      return '' +
-        '<div class="code off" data-k="' + c.key + '" id="row-' + c.key + '">' +
-          '<div class="code-head">' +
-            '<label class="check" for="chk-' + c.key + '">' +
-              '<input type="checkbox" id="chk-' + c.key + '">' +
-              '<span class="cname">' + c.label + '</span>' +
-              '<span class="cpt">' + c.cpt + '</span>' +
-              '<span class="reason" id="rsn-' + c.key + '"></span>' +
-            '</label>' +
-            '<div class="code-units">' +
-              '<span class="capflag" id="cap-' + c.key + '">cap ' + c.cap + '</span>' +
-              '<span class="u" id="u-' + c.key + '">0</span><span class="ul" id="ul-' + c.key + '">units</span>' +
-            '</div>' +
-          '</div>' +
-          '<div class="code-body" id="body-' + c.key + '" hidden>' +
-            (c.fixed
-              ? '<div class="fixedtag">Fixed at ' + c.fixed.min + ' minutes and ' + c.fixed.units + ' unit. Not adjustable.</div>'
-              : '<div class="sliderow">' +
-                  '<div class="trackwrap">' +
-                    '<input type="range" id="rng-' + c.key + '" min="' + MIN_FLOOR + '" max="' + maxMinutesFor(c.cap) + '" step="1" value="' + MIN_FLOOR + '">' +
-                    '<span class="limit" id="lim-' + c.key + '"></span>' +
-                  '</div>' +
-                  '<div class="nudge">' +
-                    '<button type="button" id="dn-' + c.key + '" aria-label="One minute less">&minus;</button>' +
-                    '<input class="minbox" type="number" id="num-' + c.key + '" min="' + MIN_FLOOR + '" max="' + maxMinutesFor(c.cap) + '" value="' + MIN_FLOOR + '">' +
-                    '<button type="button" id="up-' + c.key + '" aria-label="One minute more">+</button>' +
-                    '<span class="minlabel">min</span>' +
-                  '</div>' +
-                '</div>' +
-                '<div class="targets" id="tg-' + c.key + '" hidden>Target units:' +
-                  '<button type="button" id="tdn-' + c.key + '">&minus;</button>' +
-                  '<span id="tval-' + c.key + '">1</span>' +
-                  '<button type="button" id="tup-' + c.key + '">+</button>' +
-                '</div>') +
-            '<div class="hint" id="hint-' + c.key + '"></div>' +
-          '</div>' +
-        '</div>';
-    }).join('');
-
-    CODES.forEach(function (c) {
-      document.getElementById('chk-' + c.key).onchange = function (e) { toggleCode(c, e.target.checked); };
-      if (c.fixed) return;
-      document.getElementById('rng-' + c.key).oninput = function (e) { setMinutes(c, parseInt(e.target.value, 10)); };
-      document.getElementById('num-' + c.key).onchange = function (e) { setMinutes(c, parseInt(e.target.value, 10)); };
-      document.getElementById('up-' + c.key).onclick = function () { setMinutes(c, (state.minutes[c.key] || 0) + 1); };
-      document.getElementById('dn-' + c.key).onclick = function () { setMinutes(c, (state.minutes[c.key] || 0) - 1); };
-      document.getElementById('tup-' + c.key).onclick = function () { nudgeTarget(c, 1); };
-      document.getElementById('tdn-' + c.key).onclick = function () { nudgeTarget(c, -1); };
-    });
-  }
-
-  function toggleCode(c, on) {
-    state.message = '';
-    state.tieChoices = [];
-    if (on) {
-      var blocked = isBlocked(c);
-      if (blocked) {
-        state.message = c.label + ' cannot be used today. ' + blocked + '.';
-        document.getElementById('chk-' + c.key).checked = false;
-        render();
-        return;
-      }
-      var need = c.fixed ? c.fixed.min : MIN_FLOOR;
-      if (bankMinutes() < need) {
-        state.message = 'Not enough minutes left for ' + c.label + '. It needs ' + need +
-          ' and the bank holds ' + bankMinutes() + '. Reduce another code first.';
-        document.getElementById('chk-' + c.key).checked = false;
-        render();
-        return;
-      }
-      state.checked[c.key] = true;
-      state.minutes[c.key] = need;
-    } else {
-      state.checked[c.key] = false;
-      state.minutes[c.key] = 0;
-    }
-    render();
-  }
-
-  function setMinutes(c, val) {
-    state.message = '';
-    state.tieChoices = [];
-    if (isNaN(val)) val = state.minutes[c.key] || MIN_FLOOR;
-    var ceiling = ceilingFor(c);
-    if (val < MIN_FLOOR) {
-      val = MIN_FLOOR;
-      state.message = 'This tool keeps every checked code at 8 minutes or more. Uncheck ' + c.label + ' to remove it.';
-    }
-    if (val > ceiling) {
-      if (ceiling === maxMinutesFor(c.cap)) {
-        state.message = c.label + ' stops at ' + ceiling + ' minutes here, which is the most this tool allows for its ' +
-          c.cap + ' unit setting.';
-      } else {
-        state.message = 'The bank is empty. Lower another code to free up minutes for ' + c.label + '.';
-      }
-      val = ceiling;
-    }
-    state.minutes[c.key] = val;
-    render();
-  }
-
-  function nudgeTarget(c, d) {
-    var cur = Math.min(bandUnits(state.minutes[c.key] || 0), c.cap);
-    var want = cur + d;
-    if (want < 1) want = 1;
-    if (want > c.cap) { setMinutes(c, maxMinutesFor(c.cap)); return; }
-    setMinutes(c, Math.max(MIN_FLOOR, minMinutesFor(want)));
   }
 
   /* ---------- render ---------- */
+  var card = document.getElementById('card');
+  var trail = document.getElementById('trail');
+
+  function renderTrail() {
+    var t = [];
+    var pill = function (go, html, cls) { return '<button data-go="' + go + '"' + (cls ? ' class="' + cls + '"' : '') + '>' + html + '</button>'; };
+    if (S.step > 1 && S.session != null) t.push(pill(1, '<b>' + S.session + '</b> min session'));
+    if (S.step > 2 && S.unbilled != null) {
+      if (S.unbilled) t.push(pill(2, '&minus;' + S.unbilled + ' unbilled'));
+      t.push(pill(2, '<b>' + billable() + '</b> billable', 'bill'));
+    }
+    if (S.step > 3 && S.payer) t.push(pill(3, ({ mpt: 'Medicare PT', mpta: 'Medicare PTA', non: 'Non-Medicare' })[S.payer]));
+    trail.innerHTML = t.join('');
+    trail.querySelectorAll('[data-go]').forEach(function (b) {
+      b.onclick = function () { S.custom = null; S.step = parseInt(b.dataset.go, 10); render(); };
+    });
+  }
+
   function render() {
-    var bank = bankMinutes();
-    var bill = billable();
-    var medicare = state.payer === 'medicare';
-    var done = bank === 0 && assignedMinutes() > 0;
-    var showUnits = !medicare || done;
-    var result = showUnits ? allocate() : { units: {}, budget: null, unassigned: 0, pending: null };
+    renderTrail();
+    if (S.step === 1) return renderPick('Session minutes', SESSIONS, function (i) { return i + 1; }, 'session', 1000);
+    if (S.step === 2) return renderPick('Unbilled minutes', UNBILLED, function (i) { return i; }, 'unbilled', S.session);
+    if (S.step === 3) return renderPayer();
+    if (S.step === 4) return renderUnits();
+    if (S.step === 5) return renderResult();
+  }
 
-    // setup bar
-    document.getElementById('setupbar').innerHTML =
-      '<div><b>' + bill + '</b> billable min ' +
-      '<span style="color:var(--ink-3)">(' + state.total + ' total' +
-      (state.nonBillable ? ', ' + state.nonBillable + ' non-billable' : '') + ')</span>' +
-      ' &nbsp;<span class="pill">' + (state.payer === 'medicare' ? 'Medicare' : 'Non-Medicare') + '</span>' +
-      (state.otTreated ? ' &nbsp;<span class="pill">OT day</span>' : '') +
-      (cqStatus() === 'yes' ? ' &nbsp;<span class="pill">CQ</span>' : '') +
-      '</div><button class="editbtn" id="editSetup">Change setup</button>';
-    document.getElementById('editSetup').onclick = function () {
-      state.step = 0;
-      document.getElementById('calc').hidden = true;
-      document.getElementById('setup').hidden = false;
-      renderStep();
-    };
-
-    // banks
-    var bmEl = document.getElementById('bankMin');
-    bmEl.className = 'bank' + (done ? ' done' : '');
-    document.getElementById('bankMinN').textContent = bank;
-    document.getElementById('bankMinCap').textContent = done
-      ? 'All placed.'
-      : 'Still to hand out.';
-
-    if (medicare) {
-      document.getElementById('bankUnitLabel').textContent = 'Units at this total';
-      document.getElementById('bankUnitN').textContent = bandUnits(bill);
-      document.getElementById('bankUnitCap').textContent =
-        'What ' + bill + ' minutes comes to. Splitting them differently does not change this number.';
+  function renderPick(title, values, keyOf, field, max) {
+    var isCustom = S.custom === field;
+    card.innerHTML = '<h2>' + title + '</h2><div class="tiles">' +
+      values.map(function (v, i) {
+        return '<button class="tile' + (!isCustom && S[field] === v ? ' on' : '') + '" data-v="' + v + '">' +
+          '<span class="k">' + keyOf(i) + '</span>' +
+          (v === 0 ? '<span style="font-family:var(--font-ui);font-size:18px">None</span>' : v) + '</button>';
+      }).join('') +
+      (isCustom
+        ? '<div class="tile on"><span class="k">C</span><input id="cin" type="number" inputmode="numeric" min="0" max="' + max + '"></div>'
+        : '<button class="tile word" id="ctile"><span class="k">C</span>Custom</button>') +
+      '</div>' +
+      (S.step > 1 ? '<div class="foot"><button class="btn ghost" id="back">Back <span class="k">Esc</span></button><span></span></div>' : '');
+    card.querySelectorAll('.tile[data-v]').forEach(function (b) {
+      b.onclick = function () { choose(field, parseInt(b.dataset.v, 10)); };
+    });
+    if (isCustom) {
+      var inp = document.getElementById('cin');
+      inp.focus();
+      inp.onkeydown = function (e) {
+        if (e.key === 'Enter') {
+          var v = parseInt(inp.value, 10);
+          if (isNaN(v) || v < 0 || v > max || (field === 'session' && v < 8)) { inp.select(); return; }
+          choose(field, v);
+        } else if (e.key === 'Escape') { e.stopPropagation(); S.custom = null; render(); }
+      };
     } else {
-      document.getElementById('bankUnitLabel').textContent = 'Units so far';
-      document.getElementById('bankUnitN').textContent = totalUnits(result);
-      document.getElementById('bankUnitCap').textContent = 'Each code is counted on its own, so this grows as you add minutes.';
+      document.getElementById('ctile').onclick = function () { S.custom = field; render(); };
     }
+    bindBack();
+  }
 
-    // status
-    var status = '<span class="tag ' + (done ? 'ok' : 'open') + '">' + (done ? 'Done' : 'In progress') + '</span>';
-    if (done) {
-      status += '<span>All ' + bill + ' minutes are placed.</span>';
-    } else {
-      status += '<span>' + assignedMinutes() + ' of ' + bill + ' minutes placed.' +
-        (medicare ? ' Units appear once the bank reaches zero.' : '') + '</span>';
-      var capacity = Math.floor(bank / MIN_FLOOR);
-      status += '<span style="color:var(--ink-3)">Room for ' + capacity + ' more code' + (capacity === 1 ? '' : 's') + '.</span>';
+  function choose(field, v) {
+    S[field] = v; S.custom = null;
+    if (field === 'session' && S.unbilled != null && S.unbilled > v) S.unbilled = null;
+    trimUnits();
+    S.step++; render();
+  }
+
+  // If the session got shorter, take units back from the biggest codes.
+  function trimUnits() {
+    while (free() < 0) {
+      var list = activeList();
+      if (!list.length) break;
+      list.sort(function (a, b) { return S.u[b.key] - S.u[a.key]; });
+      S.u[list[0].key]--;
     }
-    document.getElementById('statusline').innerHTML = status;
+  }
 
-    // tie prompt
-    var tieSlot = document.getElementById('tieSlot');
-    if (result.pending) {
-      var names = result.pending.candidates.map(function (k) { return codeByKey(k).label; });
-      tieSlot.innerHTML =
-        '<div class="tie"><h3>One unit left, two codes tied</h3>' +
-        '<p>' + names.join(' and ') + ' have an equal claim to the last unit, so it is your call. Pick one, or change a code by a minute or two and the tie goes away on its own.</p>' +
-        '<div class="opts">' + result.pending.candidates.map(function (k) {
-          return '<button type="button" data-k="' + k + '">Give it to ' + codeByKey(k).label + '</button>';
-        }).join('') + '</div></div>';
-      Array.prototype.forEach.call(tieSlot.querySelectorAll('button'), function (btn) {
-        btn.onclick = function () {
-          state.tieChoices.push(btn.getAttribute('data-k'));
-          render();
-        };
-      });
-    } else {
-      tieSlot.innerHTML = '';
-    }
+  function renderPayer() {
+    var P = [['mpt', 'Medicare', 'PT'], ['mpta', 'Medicare', 'PTA'], ['non', 'Non-Medicare', '']];
+    card.innerHTML =
+      '<h3>Payer</h3>' +
+      '<div class="tiles payer">' + P.map(function (p, i) {
+        return '<button class="tile word' + (S.payer === p[0] ? ' on' : '') + '" data-p="' + p[0] + '">' +
+          '<span class="k">' + (i + 1) + '</span>' + p[1] + (p[2] ? '<small>' + p[2] + '</small>' : '') + '</button>';
+      }).join('') + '</div>' +
+      '<h3>Billed codes</h3>' +
+      '<div class="chips">' + CODES.map(function (c) {
+        return '<button class="chip' + (S.on[c.key] ? ' on' : '') + '" data-code="' + c.key + '">' + c.ab + '</button>';
+      }).join('') + '</div>' +
+      '<div class="foot"><button class="btn ghost" id="back">Back <span class="k">Esc</span></button>' +
+      '<button class="btn" id="next"' + (ready3() ? '' : ' disabled') + '>Next <span class="k">Enter</span></button></div>';
+    card.querySelectorAll('[data-p]').forEach(function (b) {
+      b.onclick = function () { S.payer = b.dataset.p; render(); };
+    });
+    card.querySelectorAll('[data-code]').forEach(function (b) {
+      b.onclick = function () {
+        var k = b.dataset.code; S.on[k] = !S.on[k];
+        S.u[k] = 0;
+        if (S.on[k] && k !== 'es' && free() > 0) S.u[k] = 1;   // start each code at 1 unit
+        trimUnits(); render();
+      };
+    });
+    document.getElementById('next').onclick = next3;
+    bindBack();
+  }
+  function ready3() { return !!S.payer && CODES.some(function (c) { return S.on[c.key]; }); }
+  function next3() { if (ready3()) { S.step = 4; render(); } }
 
-    // rows
+  function renderUnits() {
+    var total = totalUnits(), f = free();
+    // Top bar: one square per unit, colored by the code that has it.
+    var bar = [];
+    timedCodes().forEach(function (c) {
+      for (var i = 0; i < (S.u[c.key] || 0); i++) bar.push('<span class="sq" style="--c:' + c.color + '">' + c.ab + '</span>');
+    });
+    if (esOn()) bar.push('<span class="sq" style="--c:' + byKey('es').color + '">ES</span>');
+    for (var j = 0; j < f; j++) bar.push('<span class="sq empty"></span>');
+
+    var rows = '';
+    // Done placing: no units left, or every code is at its limit.
+    var stuck = f > 0 && timedCodes().every(function (c) { return (S.u[c.key] || 0) >= c.cap; });
+    var done = f === 0 || stuck;
+    var cm = done ? currentMinutes() : null;
+    var bk = done ? bank() : 0;
     CODES.forEach(function (c) {
-      var row = document.getElementById('row-' + c.key);
-      var on = !!state.checked[c.key];
-      var blocked = isBlocked(c);
-      var chk = document.getElementById('chk-' + c.key);
-      var u = result.units[c.key] || 0;
-
-      row.className = 'code' + (on ? '' : ' off') + (blocked ? ' blocked' : '');
-      document.getElementById('body-' + c.key).hidden = !on;
-      chk.checked = on;
-      chk.disabled = !!blocked || (!on && bank < (c.fixed ? c.fixed.min : MIN_FLOOR));
-
-      var uEl = document.getElementById('u-' + c.key);
-      var ulEl = document.getElementById('ul-' + c.key);
-      var capEl = document.getElementById('cap-' + c.key);
-
-      if (showUnits) {
-        uEl.textContent = u;
-        ulEl.textContent = u === 1 ? 'unit' : 'units';
-        capEl.className = 'capflag' + (on && u >= c.cap ? ' hit' : '');
-        capEl.textContent = on && u >= c.cap ? 'at its limit' : 'max ' + c.cap + (c.cap === 1 ? ' unit' : ' units');
-      } else {
-        uEl.textContent = '';
-        ulEl.textContent = '';
-        var atMax = on && !c.fixed && (state.minutes[c.key] || 0) >= maxMinutesFor(c.cap);
-        capEl.className = 'capflag' + (atMax ? ' hit' : '');
-        capEl.textContent = c.fixed ? 'fixed' : (atMax ? 'at its limit' : 'max ' + maxMinutesFor(c.cap) + ' min');
-      }
-
-      var hint = document.getElementById('hint-' + c.key);
-      var rsn = document.getElementById('rsn-' + c.key);
-      rsn.textContent = blocked ? blocked : '';
-      if (blocked || !on) { hint.textContent = ''; return; }
-
+      if (!S.on[c.key]) return;
       if (c.fixed) {
-        hint.className = 'hint';
-        hint.textContent = 'Does not compete for remainder units.';
+        rows += '<div class="urow"><div class="name" style="--c:' + c.color + '">' + c.ab + '</div>' +
+          '<div class="ublocks"><span class="ub on locked" style="--c:' + c.color + '">1</span></div>' +
+          '<div class="mctl"><span class="mval">10<small>min</small></span></div></div>';
         return;
       }
-
-      var m = state.minutes[c.key] || 0;
-      var ceiling = ceilingFor(c);
-      var hardMax = maxMinutesFor(c.cap);
-      document.getElementById('rng-' + c.key).value = String(m);
-      var lim = document.getElementById('lim-' + c.key);
-      if (ceiling < hardMax) {
-        lim.className = 'limit show';
-        lim.style.width = ((hardMax - ceiling) / (hardMax - MIN_FLOOR) * 100) + '%';
-        lim.title = 'Out of reach: the bank is empty at ' + ceiling + ' minutes.';
-      } else {
-        lim.className = 'limit';
+      var cur = S.u[c.key] || 0, max = Math.min(c.cap, cur + f);
+      var blocks = '';
+      for (var n = 1; n <= c.cap; n++) {
+        var on = n <= cur, ok = n <= max;
+        blocks += '<button class="ub' + (on ? ' on' : '') + '" style="--c:' + c.color + '" data-k="' + c.key + '" data-n="' + n + '"' +
+          (ok ? '' : ' disabled') + '>' + n + '</button>';
       }
-      document.getElementById('num-' + c.key).max = String(ceiling);
-      document.getElementById('num-' + c.key).value = String(m);
-      document.getElementById('up-' + c.key).disabled = m >= ceiling;
-      document.getElementById('dn-' + c.key).disabled = m <= MIN_FLOOR;
-
-      var tg = document.getElementById('tg-' + c.key);
-      tg.hidden = medicare;
-      if (!tg.hidden) {
-        document.getElementById('tval-' + c.key).textContent = String(u);
-        document.getElementById('tup-' + c.key).disabled = u >= c.cap || minMinutesFor(u + 1) > ceiling;
-        document.getElementById('tdn-' + c.key).disabled = u <= 1;
+      var ctl = '';
+      if (cm && cur > 0) {
+        var dn = canNudge(c, 'dn'), up = canNudge(c, 'up');
+        ctl = '<button class="nb" data-nk="' + c.key + '" data-d="dn"' + (dn ? '' : ' disabled') + ' aria-label="5 minutes less">&minus;</button>' +
+          '<span class="mval">' + cm[c.key] + '<small>min</small></span>' +
+          '<button class="nb" data-nk="' + c.key + '" data-d="up"' + (up ? '' : ' disabled') + ' aria-label="5 minutes more">+</button>';
       }
-
-      hint.className = 'hint';
-      if (medicare) {
-        hint.textContent = m >= hardMax ? 'This is as high as this code goes here.' : '';
-      } else {
-        hint.textContent = minMinutesFor(u) + ' to ' + Math.min(maxMinutesFor(u), maxMinutesFor(c.cap)) + ' minutes shows as ' + u + ' unit' + (u === 1 ? '' : 's') + '.';
-      }
+      rows += '<div class="urow"><div class="name" style="--c:' + c.color + '">' + c.ab + '</div><div class="ublocks">' + blocks + '</div>' +
+        '<div class="mctl">' + ctl + '</div></div>';
     });
 
-    renderSheet(result, showUnits);
-    renderWorking(result, showUnits, bill);
+    var anyUnits = placed() > 0 || esOn();
+    card.innerHTML =
+      '<div class="ubar">' + bar.join('') + '</div>' +
+      '<div class="ucount"><span>' + (f > 0 ? f + ' of ' + total + ' unit' + (total === 1 ? '' : 's') + ' left' : 'All ' + total + ' units placed') + '</span>' +
+        (bk > 0 ? '<span class="bank">' + bk + ' min to place</span>' : '') + '</div>' +
+      '<div class="urows">' + rows + '</div>' +
+      '<div class="foot"><button class="btn ghost" id="back">Back <span class="k">Esc</span></button>' +
+      '<button class="btn" id="submit"' + (anyUnits && done && bk === 0 ? '' : ' disabled') + '>Submit <span class="k">Enter</span></button></div>';
 
-    // message
-    var note = document.getElementById('sheetNote');
-    note.innerHTML = state.message ? '<div class="msg" style="margin-top:12px">' + state.message + '</div>' : '';
-
-    renderReference();
+    card.querySelectorAll('.nb[data-nk]').forEach(function (b) {
+      b.onclick = function () { nudge(byKey(b.dataset.nk), b.dataset.d); };
+    });
+    card.querySelectorAll('.ub[data-k]').forEach(function (b) {
+      b.onclick = function () {
+        var k = b.dataset.k, n = parseInt(b.dataset.n, 10);
+        S.u[k] = (S.u[k] === n) ? n - 1 : n;   // tap the top block again to remove it
+        render();
+      };
+    });
+    document.getElementById('submit').onclick = submit4;
+    bindBack();
+  }
+  function submit4() {
+    var b = document.getElementById('submit');
+    if (b && !b.disabled) { S.step = 5; render(); }
   }
 
-  function renderSheet(result, showUnits) {
-    var rows = '', tm = 0, tu = 0, anyZero = false, any = false;
+  function renderResult() {
+    var mins = currentMinutes();
+    var cq = S.payer === 'mpta';
+    var rows = '', tu = 0, tm = 0;
     CODES.forEach(function (c) {
-      if (!state.checked[c.key]) return;
-      any = true;
-      var m = state.minutes[c.key] || 0;
-      var u = result.units[c.key] || 0;
-      tm += m; tu += u;
-      if (showUnits && u === 0) anyZero = true;
-      var tag = cqStatus() === 'yes' ? ' <span class="cqtag">CQ</span>' : '';
-      var ucell = showUnits ? (u + (u === 1 ? ' unit' : ' units') + tag) : '&mdash;';
-      rows += '<tr' + (showUnits && u === 0 ? ' class="zero"' : '') + '><td>' + c.label + '</td><td>' + ucell + '</td><td>' + m + ' min</td></tr>';
+      if (!S.on[c.key]) return;
+      var u = c.fixed ? 1 : (S.u[c.key] || 0);
+      var m = c.fixed ? 10 : (mins[c.key] || 0);
+      if (!u) return;
+      tu += u; tm += m;
+      rows += '<tr><td class="n"><span class="dot" style="--c:' + c.color + '"></span>' + c.name + '</td>' +
+        '<td class="num">' + u + '<small>unit' + (u === 1 ? '' : 's') + '</small></td>' +
+        '<td class="num">' + m + '<small>min</small></td>' +
+        '<td class="cq">' + (cq ? 'CQ' : '') + '</td></tr>';
     });
-    if (!any) rows = '<tr><td colspan="3" style="color:var(--ink-3)">Check a code to start placing minutes.</td></tr>';
-    document.getElementById('sheet').innerHTML =
-      '<table><tbody>' + rows +
-      '<tr class="total"><td>Total</td><td>' + (showUnits ? tu + (tu === 1 ? ' unit' : ' units') : '&mdash;') + '</td><td>' + tm + ' min</td></tr></tbody></table>' +
-      (!showUnits && any ? '<p class="hint" style="margin-top:10px">Units are worked out once every minute is placed.</p>' : '') +
-      (anyZero ? '<div class="msg" style="margin-top:12px">One code came out at zero units. Its minutes are still listed above.</div>' : '') +
-      (showUnits && cqStatus() === 'yes'
-        ? '<p class="hint" style="margin-top:10px">CQ is shown on every unit because this visit is billed under a PTA.</p>' : '');
+    rows += '<tr class="total"><td class="n">Total</td><td class="num">' + tu + '<small>units</small></td>' +
+      '<td class="num">' + tm + '<small>min</small></td><td></td></tr>';
+    card.innerHTML = '<table class="res">' + rows + '</table>' +
+      '<div class="foot"><button class="btn ghost" id="back">Back <span class="k">Esc</span></button>' +
+      '<button class="btn" id="new">New sheet <span class="k">N</span></button></div>';
+    document.getElementById('new').onclick = function () { reset(); render(); };
+    bindBack();
   }
 
-  function renderWorking(result, showUnits, bill) {
-    var wrap = document.getElementById('working');
-    var body = document.getElementById('workingBody');
-    var lines = (result.log || []).slice();
-    if (!showUnits || !lines.length) {
-      wrap.hidden = true;
-      return;
-    }
-    wrap.hidden = false;
-    if (cqStatus() === 'yes') lines.push('CQ is added to every unit, because this visit is billed under a PTA.');
-    else if (state.payer === 'medicare' && state.treatedBy === 'pt') lines.push('No CQ, because this visit is billed under a PT.');
-    var head = 'Starting point. ' + state.total + ' minute session' +
-      (state.nonBillable ? ' less ' + state.nonBillable + ' non-billable, leaving ' + bill + ' billable minutes.' : ', all ' + bill + ' minutes billable.');
-    body.innerHTML = '<ul class="worklist"><li class="head">' + head + '</li>' +
-      lines.map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ul>';
-  }
+  function bindBack() { var b = document.getElementById('back'); if (b) b.onclick = goBack; }
+  function goBack() { if (S.step > 1) { S.custom = null; S.step--; render(); } }
 
-  var refDone = false;
-  function renderReference() {
-    if (refDone) return;
-    refDone = true;
-    var bands = '';
-    for (var u = 1; u <= 12; u++) {
-      bands += '<tr><td>' + minMinutesFor(u) + ' to ' + maxMinutesFor(u) + '</td><td>' + u + '</td></tr>';
-    }
-    document.getElementById('refBands').innerHTML = bands;
-    document.getElementById('refCaps').innerHTML = CODES.map(function (c) {
-      return '<tr><td>' + c.label + ' <span class="cpt">' + c.cpt + '</span></td><td>' + c.cap + '</td></tr>';
-    }).join('');
-  }
+  /* ---------- keyboard ---------- */
+  document.addEventListener('keydown', function (e) {
+    if (e.target.tagName === 'INPUT') return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    var k = e.key.toLowerCase();
+    if (k === 'escape') { goBack(); return; }
+    if (S.step === 1 || S.step === 2) {
+      var vals = S.step === 1 ? SESSIONS : UNBILLED;
+      var field = S.step === 1 ? 'session' : 'unbilled';
+      var idx = S.step === 1 ? parseInt(k, 10) - 1 : parseInt(k, 10);
+      if (!isNaN(idx) && vals[idx] != null) { e.preventDefault(); choose(field, vals[idx]); }
+      else if (k === 'c') { e.preventDefault(); S.custom = field; render(); }
+    } else if (S.step === 3) {
+      var p = { '1': 'mpt', '2': 'mpta', '3': 'non' }[k];
+      if (p) { S.payer = p; render(); }
+      else if (k === 'enter') { e.preventDefault(); next3(); }
+    } else if (S.step === 4 && k === 'enter') { e.preventDefault(); submit4(); }
+    else if (S.step === 5 && k === 'n') { reset(); render(); }
+  });
 
-  renderStep();
+  render();
 })();
 </script>
 </body>
