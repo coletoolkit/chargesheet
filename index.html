@@ -113,6 +113,8 @@
   }
   .chip:hover:not(:disabled) { border-color: var(--accent); }
   .chip.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .chip small { font-size: 12px; font-weight: 600; color: var(--accent-ink); }
+  .chip.on small { color: rgba(255,255,255,0.85); }
 
   /* footer */
   .foot { display: flex; justify-content: space-between; align-items: center; margin-top: 24px; gap: 10px; }
@@ -214,7 +216,7 @@
   function byKey(k) { return CODES.filter(function (c) { return c.key === k; })[0]; }
 
   var S;
-  function reset() { S = { step: 1, session: null, unbilled: null, payer: null, on: {}, u: {}, mins: null, custom: null }; }
+  function reset() { S = { step: 1, session: null, unbilled: null, payer: null, on: {}, pt: {}, u: {}, mins: null, custom: null }; }
   reset();
 
   /* ---------- math ---------- */
@@ -222,6 +224,8 @@
   function unitsFor(m) { return m < 8 ? 0 : Math.floor((m + 7) / 15); }
   function billable() { return (S.session || 0) - (S.unbilled || 0); }
   function medicare() { return S.payer === 'mpt' || S.payer === 'mpta'; }
+  // PTA visits: CQ goes on every code except the ones marked as PT present.
+  function hasCQ(k) { return S.payer === 'mpta' && !S.pt[k]; }
   function esOn() { return !!S.on.es; }
   function timedCodes() { return CODES.filter(function (c) { return !c.fixed && S.on[c.key]; }); }
   function timedMinutes() { return Math.max(0, billable() - (esOn() ? 10 : 0)); }
@@ -414,6 +418,7 @@
 
   function renderPayer() {
     var P = [['mpt', 'Medicare', 'PT'], ['mpta', 'Medicare', 'PTA'], ['non', 'Non-Medicare', '']];
+    var picked = CODES.filter(function (c) { return S.on[c.key]; });
     card.innerHTML =
       '<h3>Payer</h3>' +
       '<div class="tiles payer">' + P.map(function (p, i) {
@@ -424,6 +429,12 @@
       '<div class="chips">' + CODES.map(function (c) {
         return '<button class="chip' + (S.on[c.key] ? ' on' : '') + '" data-code="' + c.key + '">' + c.ab + '</button>';
       }).join('') + '</div>' +
+      (S.payer === 'mpta' && picked.length
+        ? '<h3>Select any that the PT was present for the majority of</h3><div class="chips">' + picked.map(function (c) {
+            return '<button class="chip pt' + (S.pt[c.key] ? ' on' : '') + '" data-pt="' + c.key + '" aria-pressed="' + !!S.pt[c.key] + '">' +
+              c.ab + '<small>' + (S.pt[c.key] ? 'No CQ' : 'CQ') + '</small></button>';
+          }).join('') + '</div>'
+        : '') +
       '<div class="foot"><button class="btn ghost" id="back">Back <span class="k">Esc</span></button>' +
       '<button class="btn" id="next"' + (ready3() ? '' : ' disabled') + '>Next <span class="k">Enter</span></button></div>';
     card.querySelectorAll('[data-p]').forEach(function (b) {
@@ -431,11 +442,14 @@
     });
     card.querySelectorAll('[data-code]').forEach(function (b) {
       b.onclick = function () {
-        var k = b.dataset.code; S.on[k] = !S.on[k];
+        var k = b.dataset.code; S.on[k] = !S.on[k]; S.pt[k] = false;
         S.u[k] = 0;
         if (S.on[k] && k !== 'es' && free() > 0) S.u[k] = 1;   // start each code at 1 unit
         trimUnits(); render();
       };
+    });
+    card.querySelectorAll('[data-pt]').forEach(function (b) {
+      b.onclick = function () { var k = b.dataset.pt; S.pt[k] = !S.pt[k]; render(); };
     });
     document.getElementById('next').onclick = next3;
     bindBack();
@@ -514,7 +528,6 @@
 
   function renderResult() {
     var mins = currentMinutes();
-    var cq = S.payer === 'mpta';
     var rows = '', tu = 0, tm = 0;
     CODES.forEach(function (c) {
       if (!S.on[c.key]) return;
@@ -525,7 +538,7 @@
       rows += '<tr><td class="n"><span class="dot" style="--c:' + c.color + '"></span>' + c.name + '</td>' +
         '<td class="num">' + u + '<small>unit' + (u === 1 ? '' : 's') + '</small></td>' +
         '<td class="num">' + m + '<small>min</small></td>' +
-        '<td class="cq">' + (cq ? 'CQ' : '') + '</td></tr>';
+        '<td class="cq">' + (hasCQ(c.key) ? 'CQ' : '') + '</td></tr>';
     });
     rows += '<tr class="total"><td class="n">Total</td><td class="num">' + tu + '<small>units</small></td>' +
       '<td class="num">' + tm + '<small>min</small></td><td></td></tr>';
